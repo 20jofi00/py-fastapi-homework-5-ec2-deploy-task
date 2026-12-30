@@ -1,0 +1,39 @@
+name: Deploy to EC2
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+    timeout-minutes: 30
+
+    steps:
+      - name: Update and deploy project
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          cd /home/ubuntu/py-fastapi-homework-5-ec2-deploy-task
+
+          if [ "$(git branch --show-current)" != "main" ]; then
+            echo "Server repository is not on main."
+            exit 1
+          fi
+
+          if ! git diff --quiet || ! git diff --cached --quiet; then
+            echo "Server has uncommitted changes. Deployment stopped."
+            exit 1
+          fi
+
+          git fetch origin main
+          git merge --ff-only origin/main
+
+          sudo -n docker compose -f docker-compose-prod.yml up -d --build
